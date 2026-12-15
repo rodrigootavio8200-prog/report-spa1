@@ -1,0 +1,201 @@
+# report-spa1
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Report Hora a Hora - SPA1</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1017;
+      --card: #121a24;
+      --card-2: #182230;
+      --text: #eef3f8;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-2: #10b981;
+      --danger: #ef4444;
+      --border: #263447;
+    }
+    body.light {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --card-2: #f8fafc;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      line-height: 1.4;
+    }
+    .container { max-width: 1000px; margin: 0 auto; }
+    .topbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.35rem; }
+    .badge {
+      background: var(--accent); color: #111827; font-weight: 700;
+      padding: 2px 8px; border-radius: 6px; font-size: 0.85rem;
+    }
+    .sub { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+    .theme-btns, .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      background: var(--card-2); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 12px; border-radius: 8px; cursor: pointer; font-weight: 600;
+    }
+    button:hover { border-color: var(--accent); }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px; margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1rem; letter-spacing: 0.03em; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+    .reasons-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    input, textarea, select {
+      width: 100%; background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; font-size: 0.95rem;
+    }
+    textarea { min-height: 80px; resize: vertical; }
+    .dropzone {
+      border: 2px dashed var(--border); border-radius: 10px; padding: 18px;
+      text-align: center; cursor: pointer; background: var(--card-2);
+    }
+    .dropzone.drag { border-color: var(--accent); }
+    .status-msg { margin-top: 10px; font-size: 0.9rem; font-weight: 600; }
+    .warn { color: var(--accent); }
+    .ok { color: var(--accent-2); }
+    .preview-box {
+      white-space: pre-wrap; background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.86rem;
+    }
+    .btn-primary { background: var(--accent) !important; color: #111827 !important; border: none !important; }
+    .btn-danger { border-color: var(--danger) !important; color: var(--danger) !important; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <div>
+      <div>📊 ACOMPANHAMENTO HORA A HORA</div>
+      <h1>Report Hora a Hora <span class="badge">SPA1</span></h1>
+      <div class="sub" id="saveStatus">Pronto para leitura de print e envio</div>
+    </div>
+    <div class="theme-btns">
+      <button type="button" onclick="setTheme('light')">☀️ Claro</button>
+      <button type="button" onclick="setTheme('dark')">🌙 Escuro</button>
+    </div>
+  </div>
+
+  <!-- LEITURA DO PRINT / TEXTO -->
+  <div class="card">
+    <h2>📸 PRINT DO PAINEL (CTRL+V OU ARQUIVO)</h2>
+    <div id="dropzone" class="dropzone" onclick="document.getElementById('fileInput').click()">
+      <strong>Clique aqui, arraste ou cole (Ctrl+V) o print</strong>
+      <div class="sub">PNG, JPG, WEBP ou imagem copiada</div>
+      <input type="file" id="fileInput" accept="image/*" hidden />
+    </div>
+    <div id="ocrStatus" class="status-msg"></div>
+
+    <div class="field" style="margin-top: 12px;">
+      <label>Texto lido / Colar texto bruto para reprocessar</label>
+      <textarea id="rawText" placeholder="O texto reconhecido aparece aqui. Se precisar, ajuste e clique em 'Reprocessar'..."></textarea>
+    </div>
+    <div class="actions" style="margin-top: 10px;">
+      <button type="button" onclick="parseAndFill(document.getElementById('rawText').value)">🔄 Reprocessar</button>
+    </div>
+  </div>
+
+  <!-- IDENTIFICAÇÃO -->
+  <div class="card">
+    <h2>🕐 IDENTIFICAÇÃO</h2>
+    <div class="grid-2">
+      <div class="field">
+        <label>Data</label>
+        <input type="date" id="dataReport" oninput="renderPreview()" />
+      </div>
+      <div class="field">
+        <label>Hora</label>
+        <select id="horaReport" onchange="renderPreview()">
+          <option value="07:00">07:00</option>
+          <option value="08:00">08:00</option>
+          <option value="09:00">09:00</option>
+          <option value="10:00" selected>10:00</option>
+          <option value="11:00">11:00</option>
+          <option value="12:00">12:00</option>
+          <option value="13:00">13:00</option>
+          <option value="14:00">14:00</option>
+          <option value="15:00">15:00</option>
+          <option value="16:00">16:00</option>
+          <option value="17:00">17:00</option>
+          <option value="18:00">18:00</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Transportadora</label>
+        <input type="text" id="transportadora" value="COOPMETRO" oninput="renderPreview()" />
+      </div>
+      <div class="field">
+        <label>Responsável</label>
+        <input type="text" id="responsavel" value="Rodrigo Otavio" oninput="renderPreview()" />
+      </div>
+    </div>
+  </div>
+
+  <!-- INDICADORES OPERACIONAIS -->
+  <div class="card">
+    <h2>🔢 INDICADORES OPERACIONAIS</h2>
+    <div class="grid-4">
+      <div class="field"><label>Rotas</label><input type="number" id="rotasTotais" value="0" oninput="renderPreview()" /></div>
+      <div class="field"><label>Rotas abertas</label><input type="number" id="rotasAbertas" value="0" oninput="renderPreview()" /></div>
+      <div class="field"><label>Rotas encerradas</label><input type="number" id="rotasEncerradas" value="0" oninput="renderPreview()" /></div>
+      <div class="field"><label>Ambulâncias</label><input type="number" id="ambulancias" value="0" oninput="renderPreview()" /></div>
+    </div>
+  </div>
+
+  <!-- INDICADORES DE PACOTES -->
+  <div class="card">
+    <h2>📦 INDICADORES DE PACOTES <span id="checkPacotes" class="sub"></span></h2>
+    <div class="grid-4">
+      <div class="field"><label>Total de pacotes</label><input type="number" id="totalPacotes" value="0" oninput="renderPreview()" /></div>
+      <div class="field"><label>Entregues</label><input type="number" id="entregues" value="0" oninput="renderPreview()" /></div>
+      <div class="field"><label>Pendentes</label><input type="number" id="pendentes" value="0" oninput="renderPreview()" /></div>
+      <div class="field"><label>Insucessos</label><input type="number" id="insucessos" value="0" oninput="renderPreview()" /></div>
+      <div class="field"><label>Sacas</label><input type="number" id="sacas" value="0" oninput="renderPreview()" /></div>
+      <div class="field"><label>PNR</label><input type="number" id="pnr" value="0" oninput="renderPreview()" /></div>
+      <div class="field"><label>DS%</label><input type="text" id="dsPct" value="0,0" oninput="renderPreview()" /></div>
+    </div>
+  </div>
+
+  <!-- MOTIVOS DE INSUCESSO -->
+  <div class="card">
+    <h2>❌ INSUCESSOS POR MOTIVO <span id="checkMotivos" class="sub"></span></h2>
+    <div id="reasonsContainer" class="reasons-grid"></div>
+  </div>
+
+  <!-- OBSERVAÇÕES -->
+  <div class="card">
+    <h2>⚠️ OBSERVAÇÕES</h2>
+    <div class="field">
+      <label>Observações da hora</label>
+      <textarea id="observacoes" placeholder="Anotações da janela atual..." oninput="renderPreview()"></textarea>
+    </div>
+  </div>
+
+  <!-- PRÉVIA WHATSAPP -->
+  <div class="card">
+    <h2>💬 PRÉVIA WHATSAPP</h2>
+    <div id="whatsappPreview" class="preview-box"></div>
+    <div class="actions" style="margin-top: 12px;">
+      <button type="button
